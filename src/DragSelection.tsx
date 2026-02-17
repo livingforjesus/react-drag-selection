@@ -8,6 +8,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import elementsIntersect from './elementsIntersect'
@@ -57,6 +58,11 @@ const getBoxMeta = (boxInfo: SelectionBoxInfo) => {
   }
 }
 
+const getScrollOffset = (parentElement: HTMLElement | null) => ({
+  scrollX: parentElement ? 0 : window.scrollX,
+  scrollY: parentElement ? 0 : window.scrollY,
+})
+
 export const DragSelection: FC<DragSelectionProps> = memo(
   ({
     isDragging,
@@ -70,7 +76,7 @@ export const DragSelection: FC<DragSelectionProps> = memo(
     onSelectionChanged,
     selectionEnabled,
   }) => {
-    const [scrollInfo, setScrollInfo] = useState<{ scrollX: number; scrollY: number }>({ scrollX: 0, scrollY: 0 })
+    const pointerPositionRef = useRef<{ clientX: number; clientY: number } | null>(null)
     const [boxInfo, setBoxInfo] = useState<SelectionBoxInfo>({
       currentX: -1,
       currentY: -1,
@@ -81,6 +87,7 @@ export const DragSelection: FC<DragSelectionProps> = memo(
     const dragBoxData = useMemo(() => getBoxMeta(boxInfo), [boxInfo])
     const selectionEnabledComponent = useCallback(
       (selectionBox: SelectionBox) => {
+        const scrollInfo = getScrollOffset(parentElement)
         const selectableElements = (parentElement || document).querySelectorAll(`.${DISABLE_SELECTION_CLASS}`)
         const pointInfo: SelectionBox = {
           height: 0.01,
@@ -113,43 +120,45 @@ export const DragSelection: FC<DragSelectionProps> = memo(
 
         return true
       },
-      [parentElement, selectionEnabled, scrollInfo],
+      [parentElement, selectionEnabled],
     )
 
     useEffect(() => {
       if (boxInfo.isDragging !== isDragging) setIsDragging(boxInfo.isDragging)
     }, [boxInfo, isDragging, setIsDragging])
 
-    useEffect(() => {
-      setScrollInfo({
-        scrollX: parentElement ? 0 : window.scrollX,
-        scrollY: parentElement ? 0 : window.scrollY,
-      })
-    }, [parentElement])
+    const updateDragPosition = useCallback(
+      (clientX: number, clientY: number) => {
+        const parentComponentRect = parentElement?.getBoundingClientRect() || {
+          x: 0,
+          y: 0,
+        }
+        const scrollInfo = getScrollOffset(parentElement)
+        setBoxInfo((currentBoxInfo) => {
+          const newBoxInfo = {
+            ...currentBoxInfo,
+            currentX: clientX - parentComponentRect.x + scrollInfo.scrollX,
+            currentY: clientY - parentComponentRect.y + scrollInfo.scrollY,
+          }
+          const data = getBoxMeta(newBoxInfo)
+
+          return {
+            ...newBoxInfo,
+            isDragging: data.width * data.height > 10,
+          }
+        })
+      },
+      [parentElement],
+    )
 
     const handleMouseMove = useCallback(
       (e: MouseEvent) => {
+        pointerPositionRef.current = { clientX: e.clientX, clientY: e.clientY }
         if (isMouseDown.current) {
-          const parentComponentRect = parentElement?.getBoundingClientRect() || {
-            x: 0,
-            y: 0,
-          }
-          setBoxInfo((currentBoxInfo) => {
-            const newBoxInfo = {
-              ...currentBoxInfo,
-              currentX: e.clientX - parentComponentRect.x + scrollInfo.scrollX,
-              currentY: e.clientY - parentComponentRect.y + scrollInfo.scrollY,
-            }
-            const data = getBoxMeta(newBoxInfo)
-
-            return {
-              ...newBoxInfo,
-              isDragging: data.width * data.height > 10,
-            }
-          })
+          updateDragPosition(e.clientX, e.clientY)
         }
       },
-      [isMouseDown, parentElement, scrollInfo],
+      [isMouseDown, updateDragPosition],
     )
 
     const handleMouseDown = useCallback(
@@ -159,6 +168,7 @@ export const DragSelection: FC<DragSelectionProps> = memo(
             x: 0,
             y: 0,
           }
+          const scrollInfo = getScrollOffset(parentElement)
           const newBoxInfo = {
             ...currentBoxInfo,
             currentX: e.clientX - parentComponentRect.x + scrollInfo.scrollX,
@@ -178,7 +188,7 @@ export const DragSelection: FC<DragSelectionProps> = memo(
           return currentBoxInfo
         })
       },
-      [isMouseDown, parentElement, scrollInfo, selectionEnabledComponent],
+      [isMouseDown, parentElement, selectionEnabledComponent],
     )
 
     const handleMouseUp = useCallback(
@@ -199,6 +209,24 @@ export const DragSelection: FC<DragSelectionProps> = memo(
     )
 
     useEffect(() => {
+      if (parentElement) {
+        return
+      }
+      const handleScroll = () => {
+        if (!isMouseDown.current || !pointerPositionRef.current) {
+          return
+        }
+
+        updateDragPosition(pointerPositionRef.current.clientX, pointerPositionRef.current.clientY)
+      }
+
+      window.addEventListener('scroll', handleScroll, { passive: true })
+      return () => {
+        window.removeEventListener('scroll', handleScroll)
+      }
+    }, [isMouseDown, parentElement, updateDragPosition])
+
+    useEffect(() => {
       const wrapperElement = (parentElement || window) as HTMLElement
 
       wrapperElement.addEventListener('pointermove', handleMouseMove)
@@ -214,6 +242,7 @@ export const DragSelection: FC<DragSelectionProps> = memo(
 
     useEffect(() => {
       if (boxInfo.isDragging) {
+        const scrollInfo = getScrollOffset(parentElement)
         const newSelectedItems: string[] = []
         const selectableElements = (parentElement || document).querySelectorAll(`.${SELECTABLE_ITEM_CLASS}`)
         selectableElements.forEach((item) => {
@@ -250,7 +279,6 @@ export const DragSelection: FC<DragSelectionProps> = memo(
       parentElement,
       selectedItems,
       setSelectedItems,
-      scrollInfo,
       onSelectedItemsChanged,
     ])
 

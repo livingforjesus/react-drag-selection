@@ -38,6 +38,31 @@ function App() {
 }
 ```
 
+### Auto scroll while dragging (optional)
+
+`useDragSelectionAutoScroll` is fully opt-in. If you do not import it, it does not get included in your bundle.
+
+```tsx
+import { DragSelection, useDragSelection, useDragSelectionAutoScroll } from 'react-drag-selection'
+
+function App() {
+  const { selectionProps, selectionAreaRef } = useDragSelection({})
+
+  useDragSelectionAutoScroll({
+    isDragging: selectionProps.isDragging,
+    parentElement: selectionProps.parentElement,
+    edgeThreshold: 72,
+    maxStep: 24,
+  })
+
+  return (
+    <div ref={selectionAreaRef}>
+      <DragSelection {...selectionProps} />
+    </div>
+  )
+}
+```
+
 ## Selecting items inbuilt
 
 Selecting of items in the drag box could be done in two ways.

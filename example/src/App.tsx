@@ -1,4 +1,10 @@
-import { DISABLE_SELECTION_CLASS, DragSelection, SELECTABLE_ITEM_CLASS, useDragSelection } from 'react-drag-selection'
+import {
+  DISABLE_SELECTION_CLASS,
+  DragSelection,
+  SELECTABLE_ITEM_CLASS,
+  useDragSelection,
+  useDragSelectionAutoScroll,
+} from 'react-drag-selection'
 
 interface GridItemProps {
   i: number
@@ -27,6 +33,10 @@ function GridItem({ i, selected }: GridItemProps) {
 
 function App() {
   const { selectionProps, selectedItems, selectionAreaRef } = useDragSelection({})
+  useDragSelectionAutoScroll({
+    isDragging: selectionProps.isDragging,
+    parentElement: selectionProps.parentElement,
+  })
 
   return (
     <div
