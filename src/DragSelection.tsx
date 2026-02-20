@@ -62,6 +62,7 @@ const getBoxMeta = (boxInfo: SelectionBoxInfo) => {
 
 const AUTO_SCROLL_EDGE_THRESHOLD = 50
 const AUTO_SCROLL_MAX_SPEED = 20
+const DRAG_START_THRESHOLD = 10
 
 const getAutoScrollDelta = (cursorPosition: number, min: number, max: number) => {
   const distanceToStart = cursorPosition - min
@@ -109,11 +110,11 @@ const updateBoxCurrentPosition = ({
       currentX: clientX - parentComponentRect.x + scroll.scrollX,
       currentY: clientY - parentComponentRect.y + scroll.scrollY,
     }
-    const data = getBoxMeta(newBoxInfo)
+    const dragDistance = Math.hypot(newBoxInfo.currentX - newBoxInfo.initialX, newBoxInfo.currentY - newBoxInfo.initialY)
 
     return {
       ...newBoxInfo,
-      isDragging: data.width * data.height > 10,
+      isDragging: currentBoxInfo.isDragging || dragDistance > DRAG_START_THRESHOLD,
     }
   })
 }
@@ -229,6 +230,10 @@ export const DragSelection: FC<DragSelectionProps> = memo(
         return
       }
 
+      if (!isDraggingRef.current) {
+        return
+      }
+
       const { clientX, clientY } = pointerRef.current
       const viewport = parentElement?.getBoundingClientRect() || {
         bottom: window.innerHeight,
@@ -321,6 +326,7 @@ export const DragSelection: FC<DragSelectionProps> = memo(
             currentY: e.clientY - parentComponentRect.y + scroll.scrollY,
             initialX: e.clientX - parentComponentRect.x + scroll.scrollX,
             initialY: e.clientY - parentComponentRect.y + scroll.scrollY,
+            isDragging: false,
           }
           const canSelect = selectionEnabledComponent(getBoxMeta(newBoxInfo))
 
