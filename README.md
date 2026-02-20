@@ -27,6 +27,7 @@ function App() {
       // Can I actually start selecting in a particular region?
       return false
     },
+    autoScroll: true, // Optional: defaults to false
   })
 
   return (
@@ -37,6 +38,10 @@ function App() {
   )
 }
 ```
+
+## Auto-scroll while dragging (opt-in)
+
+Set `autoScroll: true` in `useDragSelection` to enable edge-based scrolling while selecting. By default this behavior is disabled.
 
 ## Selecting items inbuilt
 

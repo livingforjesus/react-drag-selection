@@ -1,4 +1,4 @@
-import { DISABLE_SELECTION_CLASS, DragSelection, SELECTABLE_ITEM_CLASS, useDragSelection } from 'react-drag-selection'
+import { DragSelection, SELECTABLE_ITEM_CLASS, useDragSelection } from 'react-drag-selection'
 
 interface GridItemProps {
   i: number
@@ -6,13 +6,10 @@ interface GridItemProps {
 }
 
 function GridItem({ i, selected }: GridItemProps) {
-  console.log(i)
-
   return (
     <div
-      className={`${SELECTABLE_ITEM_CLASS} ${DISABLE_SELECTION_CLASS}`}
+      className={SELECTABLE_ITEM_CLASS}
       data-selection-id={i}
-      key={i}
       style={{
         width: 100,
         height: 100,
@@ -26,28 +23,46 @@ function GridItem({ i, selected }: GridItemProps) {
 }
 
 function App() {
-  const { selectionProps, selectedItems, selectionAreaRef } = useDragSelection({})
+  const { selectionProps, selectedItems, selectionAreaRef } = useDragSelection({ autoScroll: true })
 
   return (
     <div
       ref={selectionAreaRef}
       style={{
-        width: 900,
-        marginTop: 100,
-        marginLeft: 100,
+        width: '100vw',
+        height: '100vh',
+        border: '1px solid #ccc',
+        boxSizing: 'border-box',
+        overflow: 'auto',
       }}
     >
       <DragSelection {...selectionProps} />
       <div
         style={{
+          position: 'sticky',
+          top: 12,
+          left: 12,
+          width: 'fit-content',
+          padding: '8px 10px',
+          background: '#fff',
+          border: '1px solid #ddd',
+          borderRadius: 6,
+          fontSize: 14,
+          zIndex: 101,
+        }}
+      >
+        Selected count: {selectedItems.length}
+      </div>
+      <div
+        style={{
           display: 'flex',
           flexWrap: 'wrap',
           gap: 20,
-          padding: 50,
+          padding: 20,
         }}
       >
-        {[...Array(100)].map((_, i) => (
-          <GridItem i={i} selected={selectedItems.includes(String(i))} />
+        {[...Array(300)].map((_, i) => (
+          <GridItem key={i} i={i} selected={selectedItems.includes(String(i))} />
         ))}
       </div>
     </div>
