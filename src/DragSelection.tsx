@@ -208,55 +208,6 @@ export const DragSelection: FC<DragSelectionProps> = memo(
       [isMouseDown, parentElement],
     )
 
-    const handleMouseDown = useCallback(
-      (e: PointerEvent) => {
-        pointerRef.current = { clientX: e.clientX, clientY: e.clientY }
-
-        setBoxInfo((currentBoxInfo) => {
-          const parentComponentRect = parentElement?.getBoundingClientRect() || {
-            x: 0,
-            y: 0,
-          }
-          const scroll = scrollRef.current || { scrollX: 0, scrollY: 0 }
-          const newBoxInfo = {
-            ...currentBoxInfo,
-            currentX: e.clientX - parentComponentRect.x + scroll.scrollX,
-            currentY: e.clientY - parentComponentRect.y + scroll.scrollY,
-            initialX: e.clientX - parentComponentRect.x + scroll.scrollX,
-            initialY: e.clientY - parentComponentRect.y + scroll.scrollY,
-          }
-          const canSelect = selectionEnabledComponent(getBoxMeta(newBoxInfo))
-
-          if (canSelect) {
-            e.preventDefault()
-            isMouseDown.current = true
-            return newBoxInfo
-          }
-
-          isMouseDown.current = false
-          return currentBoxInfo
-        })
-      },
-      [isMouseDown, parentElement, selectionEnabledComponent],
-    )
-
-    const handleMouseUp = useCallback(
-      (e: PointerEvent) => {
-        if (boxInfo.isDragging) {
-          e.stopImmediatePropagation()
-        }
-
-        isMouseDown.current = false
-        setBoxInfo((currentBoxInfo) => ({
-          ...currentBoxInfo,
-          initialX: -1,
-          initialY: -1,
-          isDragging: false,
-        }))
-      },
-      [boxInfo.isDragging, isMouseDown],
-    )
-
     const autoScrollWhileDragging = useCallback(() => {
       if (!autoScroll) {
         return
@@ -317,23 +268,84 @@ export const DragSelection: FC<DragSelectionProps> = memo(
       })
     }, [autoScroll, isMouseDown, parentElement])
 
-    useEffect(() => {
-      if (!autoScroll) {
+    const stopAutoScrollLoop = useCallback(() => {
+      if (animationFrameRef.current) {
+        window.cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = null
+      }
+    }, [])
+
+    const startAutoScrollLoop = useCallback(() => {
+      if (!autoScroll || animationFrameRef.current) {
         return
       }
 
       const animate = () => {
+        if (!isMouseDown.current) {
+          animationFrameRef.current = null
+          return
+        }
+
         autoScrollWhileDragging()
         animationFrameRef.current = window.requestAnimationFrame(animate)
       }
 
       animationFrameRef.current = window.requestAnimationFrame(animate)
-      return () => {
-        if (animationFrameRef.current) {
-          window.cancelAnimationFrame(animationFrameRef.current)
+    }, [autoScroll, autoScrollWhileDragging, isMouseDown])
+
+    const handleMouseDown = useCallback(
+      (e: PointerEvent) => {
+        pointerRef.current = { clientX: e.clientX, clientY: e.clientY }
+
+        setBoxInfo((currentBoxInfo) => {
+          const parentComponentRect = parentElement?.getBoundingClientRect() || {
+            x: 0,
+            y: 0,
+          }
+          const scroll = scrollRef.current || { scrollX: 0, scrollY: 0 }
+          const newBoxInfo = {
+            ...currentBoxInfo,
+            currentX: e.clientX - parentComponentRect.x + scroll.scrollX,
+            currentY: e.clientY - parentComponentRect.y + scroll.scrollY,
+            initialX: e.clientX - parentComponentRect.x + scroll.scrollX,
+            initialY: e.clientY - parentComponentRect.y + scroll.scrollY,
+          }
+          const canSelect = selectionEnabledComponent(getBoxMeta(newBoxInfo))
+
+          if (canSelect) {
+            e.preventDefault()
+            isMouseDown.current = true
+            startAutoScrollLoop()
+            return newBoxInfo
+          }
+
+          isMouseDown.current = false
+          stopAutoScrollLoop()
+          return currentBoxInfo
+        })
+      },
+      [isMouseDown, parentElement, selectionEnabledComponent, startAutoScrollLoop, stopAutoScrollLoop],
+    )
+
+    const handleMouseUp = useCallback(
+      (e: PointerEvent) => {
+        if (boxInfo.isDragging) {
+          e.stopImmediatePropagation()
         }
-      }
-    }, [autoScroll, autoScrollWhileDragging])
+
+        isMouseDown.current = false
+        stopAutoScrollLoop()
+        setBoxInfo((currentBoxInfo) => ({
+          ...currentBoxInfo,
+          initialX: -1,
+          initialY: -1,
+          isDragging: false,
+        }))
+      },
+      [boxInfo.isDragging, isMouseDown, stopAutoScrollLoop],
+    )
+
+    useEffect(() => stopAutoScrollLoop, [stopAutoScrollLoop])
 
     useEffect(() => {
       const scrollTarget: HTMLElement | Window = parentElement || window
