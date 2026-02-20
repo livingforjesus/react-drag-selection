@@ -23,7 +23,9 @@ function GridItem({ i, selected }: GridItemProps) {
 }
 
 function App() {
-  const { selectionProps, selectedItems, selectionAreaRef } = useDragSelection({ autoScroll: true })
+  const { selectionProps, selectedItems, selectionAreaRef } = useDragSelection({
+    autoScroll: true,
+  })
 
   return (
     <div

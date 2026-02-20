@@ -136,6 +136,14 @@ export const DragSelection: FC<DragSelectionProps> = memo(
     const scrollRef = useRef(scrollInfo)
     const pointerRef = useRef<{ clientX: number; clientY: number }>({ clientX: 0, clientY: 0 })
     const animationFrameRef = useRef<number | null>(null)
+    const pointerCaptureRef = useRef<{ element: HTMLElement | null; pointerId: number | null }>({
+      element: null,
+      pointerId: null,
+    })
+    const isDraggingRef = useRef(false)
+    const handlePointerMoveRef = useRef<(event: PointerEvent) => void>(() => undefined)
+    const handlePointerDownRef = useRef<(event: PointerEvent) => void>(() => undefined)
+    const handlePointerUpRef = useRef<(event: PointerEvent) => void>(() => undefined)
     const [boxInfo, setBoxInfo] = useState<SelectionBoxInfo>({
       currentX: -1,
       currentY: -1,
@@ -184,6 +192,10 @@ export const DragSelection: FC<DragSelectionProps> = memo(
     useEffect(() => {
       if (boxInfo.isDragging !== isDragging) setIsDragging(boxInfo.isDragging)
     }, [boxInfo, isDragging, setIsDragging])
+
+    useEffect(() => {
+      isDraggingRef.current = boxInfo.isDragging
+    }, [boxInfo.isDragging])
 
     useEffect(() => {
       const scroll = getCurrentScroll(parentElement)
@@ -269,14 +281,14 @@ export const DragSelection: FC<DragSelectionProps> = memo(
     }, [autoScroll, isMouseDown, parentElement])
 
     const stopAutoScrollLoop = useCallback(() => {
-      if (animationFrameRef.current) {
+      if (animationFrameRef.current !== null) {
         window.cancelAnimationFrame(animationFrameRef.current)
         animationFrameRef.current = null
       }
     }, [])
 
     const startAutoScrollLoop = useCallback(() => {
-      if (!autoScroll || animationFrameRef.current) {
+      if (!autoScroll || animationFrameRef.current !== null) {
         return
       }
 
@@ -315,6 +327,15 @@ export const DragSelection: FC<DragSelectionProps> = memo(
           if (canSelect) {
             e.preventDefault()
             isMouseDown.current = true
+            const captureElement = e.currentTarget
+            if (captureElement instanceof HTMLElement && captureElement.setPointerCapture) {
+              try {
+                captureElement.setPointerCapture(e.pointerId)
+                pointerCaptureRef.current = { element: captureElement, pointerId: e.pointerId }
+              } catch {
+                pointerCaptureRef.current = { element: null, pointerId: null }
+              }
+            }
             startAutoScrollLoop()
             return newBoxInfo
           }
@@ -329,12 +350,21 @@ export const DragSelection: FC<DragSelectionProps> = memo(
 
     const handleMouseUp = useCallback(
       (e: PointerEvent) => {
-        if (boxInfo.isDragging) {
+        if (isDraggingRef.current) {
           e.stopImmediatePropagation()
         }
 
         isMouseDown.current = false
         stopAutoScrollLoop()
+        const { element, pointerId } = pointerCaptureRef.current
+        if (element && pointerId !== null && element.hasPointerCapture(pointerId)) {
+          try {
+            element.releasePointerCapture(pointerId)
+          } catch {
+            // Ignore release failures from browser edge-cases.
+          }
+        }
+        pointerCaptureRef.current = { element: null, pointerId: null }
         setBoxInfo((currentBoxInfo) => ({
           ...currentBoxInfo,
           initialX: -1,
@@ -342,10 +372,30 @@ export const DragSelection: FC<DragSelectionProps> = memo(
           isDragging: false,
         }))
       },
-      [boxInfo.isDragging, isMouseDown, stopAutoScrollLoop],
+      [isMouseDown, stopAutoScrollLoop],
     )
 
-    useEffect(() => stopAutoScrollLoop, [stopAutoScrollLoop])
+    useEffect(
+      () => () => {
+        stopAutoScrollLoop()
+        const { element, pointerId } = pointerCaptureRef.current
+        if (element && pointerId !== null && element.hasPointerCapture(pointerId)) {
+          try {
+            element.releasePointerCapture(pointerId)
+          } catch {
+            // Ignore release failures from browser edge-cases.
+          }
+        }
+        pointerCaptureRef.current = { element: null, pointerId: null }
+      },
+      [stopAutoScrollLoop],
+    )
+
+    useEffect(() => {
+      handlePointerMoveRef.current = handleMouseMove
+      handlePointerDownRef.current = handleMouseDown
+      handlePointerUpRef.current = handleMouseUp
+    }, [handleMouseDown, handleMouseMove, handleMouseUp])
 
     useEffect(() => {
       const scrollTarget: HTMLElement | Window = parentElement || window
@@ -361,9 +411,9 @@ export const DragSelection: FC<DragSelectionProps> = memo(
 
     useEffect(() => {
       const wrapperElement: HTMLElement | Window = parentElement || window
-      const handlePointerMove = (event: Event) => handleMouseMove(event as PointerEvent)
-      const handlePointerDown = (event: Event) => handleMouseDown(event as PointerEvent)
-      const handlePointerUp = (event: Event) => handleMouseUp(event as PointerEvent)
+      const handlePointerMove = (event: Event) => handlePointerMoveRef.current(event as PointerEvent)
+      const handlePointerDown = (event: Event) => handlePointerDownRef.current(event as PointerEvent)
+      const handlePointerUp = (event: Event) => handlePointerUpRef.current(event as PointerEvent)
 
       wrapperElement.addEventListener('pointermove', handlePointerMove)
       wrapperElement.addEventListener('pointerdown', handlePointerDown)
@@ -374,7 +424,7 @@ export const DragSelection: FC<DragSelectionProps> = memo(
         wrapperElement.removeEventListener('pointerdown', handlePointerDown)
         window.removeEventListener('pointerup', handlePointerUp)
       }
-    }, [boxInfo, handleMouseDown, handleMouseMove, handleMouseUp, parentElement, selectionEnabled, setBoxInfo])
+    }, [parentElement])
 
     useEffect(() => {
       if (boxInfo.isDragging) {
