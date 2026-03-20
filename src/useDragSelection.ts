@@ -11,6 +11,7 @@ interface UseDragSelectionProps {
   onSelectedItemsChanged?: (selectedItems: string[], setSelectedItems: Dispatch<SetStateAction<string[]>>) => void
   selectionEnabled?: (boxInfo: SelectionBox) => boolean
   disableDragging?: boolean
+  autoScroll?: boolean
 }
 
 interface DragSelectionResponse {
@@ -27,6 +28,7 @@ export default function useDragSelection({
   onSelectionChanged,
   selectionEnabled,
   onSelectedItemsChanged,
+  autoScroll = false,
 }: UseDragSelectionProps): DragSelectionResponse {
   const [selectedItems, setSelectedItems] = useState<string[]>([])
   const [isDragging, setIsDragging] = useState<boolean>(false)
@@ -57,6 +59,7 @@ export default function useDragSelection({
       parentElement,
       selectionEnabled,
       setIsDragging,
+      autoScroll,
     },
   }
 }
